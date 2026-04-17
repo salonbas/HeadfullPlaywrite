@@ -1,5 +1,5 @@
 # Mac 本機開發用 (docker compose 會自動載入)
-# 對外開 VNC 與 SSH port 方便本機直連
+# 對外開 VNC、SSH、Web Terminal port 方便本機直連
 
 services:
   chrome:
@@ -15,4 +15,9 @@ services:
     ports:
       # SSH 端口：Mac 連 localhost:2222
       - "127.0.0.1:2222:22"
+      # Web Terminal：瀏覽器開 http://localhost:8080
+      - "127.0.0.1:8080:8080"
+    environment:
+      # Dev 走 HTTP，cookie 不能用 Secure，否則瀏覽器會丟掉
+      COOKIE_SECURE: "false"
     restart: "no"

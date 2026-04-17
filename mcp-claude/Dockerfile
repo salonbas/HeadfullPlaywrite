@@ -1,4 +1,17 @@
-# Node 20 base，multi-arch 支援
+# --- Stage 1: 編譯 web-terminal Go binary ---
+FROM golang:1.22-bookworm AS web-terminal-builder
+
+WORKDIR /src
+# 先 COPY mod 檔案以利 layer cache
+COPY web-terminal/go.mod ./
+# 沒有 go.sum 時 go mod download 會自動產生
+RUN go env -w GOFLAGS=-mod=mod && go mod download
+
+COPY web-terminal/ ./
+# 靜態編譯，可放進 slim image 跑
+RUN CGO_ENABLED=0 GOOS=linux go build -ldflags="-s -w" -o /out/web-terminal .
+
+# --- Stage 2: 主容器 ---
 FROM node:20-slim
 
 ENV DEBIAN_FRONTEND=noninteractive
@@ -44,6 +57,8 @@ COPY mcp-claude/sshd_config /etc/ssh/sshd_config
 # 啟動腳本 + 寫 Claude MCP 設定腳本
 COPY mcp-claude/start.sh /start.sh
 COPY mcp-claude/write-claude-mcp-config.sh /usr/local/bin/write-claude-mcp-config.sh
+# 放在 image 內，start.sh 啟動時覆蓋進 volume 的 ~/.claude/CLAUDE.md
+COPY mcp-claude/CLAUDE.md /etc/claude/CLAUDE.md
 RUN chmod +x /start.sh /usr/local/bin/write-claude-mcp-config.sh
 
 # 把 keys 與 scripts 打進 image（OrbStack 環境無法 bind mount workspace 底下檔案）
@@ -51,9 +66,12 @@ RUN chmod +x /start.sh /usr/local/bin/write-claude-mcp-config.sh
 COPY keys /keys
 COPY scripts /app/scripts
 
+# 從 builder 階段拷入 web-terminal binary
+COPY --from=web-terminal-builder /out/web-terminal /usr/local/bin/web-terminal
+
 # 預設工作目錄
 WORKDIR /home/dev/workspace
 
-EXPOSE 22
+EXPOSE 22 8080
 
 CMD ["/start.sh"]

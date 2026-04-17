@@ -1,5 +1,5 @@
 # Server 部署用 (手動 include)
-# 用法：docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+# 用法：docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
 
 services:
   chrome:
@@ -13,13 +13,39 @@ services:
           cpus: "2.0"
 
   mcp-claude:
+    # 不對外暴露 8080，由 caddy 反向代理
+    expose:
+      - "8080"
     ports:
-      # 只綁 127.0.0.1，實際對外由 reverse proxy / security group 控制
-      # 若直接暴露，改為 "2222:22"
-      - "2222:22"
+      # SSH 仍保留（127.0.0.1 only，外部要靠 firewall / SSH tunnel）
+      - "127.0.0.1:2222:22"
+    environment:
+      COOKIE_SECURE: "true"
     restart: unless-stopped
     deploy:
       resources:
         limits:
           memory: 2G
           cpus: "1.0"
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: hfpw-caddy
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN:?請在 .env 設定 DOMAIN=你的網域}
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks:
+      - backend
+    depends_on:
+      - mcp-claude
+    restart: unless-stopped
+
+volumes:
+  caddy-data:
+  caddy-config:

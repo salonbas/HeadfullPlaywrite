@@ -63,25 +63,24 @@ No GPU needed. No Xorg needed. Xvfb handles display inside the container.
 git clone https://github.com/<you>/HeadfullPlaywrite.git
 cd HeadfullPlaywrite
 
-# 2. Configure
-cp .env.example .env
-# Edit .env and change VNC_PASSWORD to something strong
+# 2. One-shot setup — generates .env with random VNC + Web Terminal passwords
+./scripts/setup.sh
+# ⚠️  The printed passwords are shown ONCE — save them now.
 
-# 3. Add your SSH public key
+# 3. (Optional) Add your SSH public key for the SSH entry path
 cat ~/.ssh/id_ed25519.pub >> keys/authorized_keys
-# (use whichever public key file you have: id_rsa.pub, id_ecdsa.pub, ...)
 
 # 4. Build & start
 docker compose up -d --build
 
-# 5. SSH into the Claude container
-ssh -i ~/.ssh/id_ed25519 -p 2222 dev@localhost
+# 5a. EASIEST: open the web terminal in your browser
+open http://localhost:8080
+# Enter the Web Terminal password printed by setup.sh.
+# Claude Code launches automatically. 30-day cookie keeps you logged in.
 
-# 6. (inside container) Launch Claude Code
+# 5b. OR: classic SSH entry
+ssh -i ~/.ssh/id_ed25519 -p 2222 dev@localhost
 claude
-# Log in with your Claude.ai account, or paste an ANTHROPIC_API_KEY.
-# Then try:
-#   "Use playwright to open https://bot.sannysoft.com and take a screenshot"
 ```
 
 Open a second terminal on the Mac to watch the browser:
@@ -95,13 +94,34 @@ You should see Chromium navigating to the page in real time.
 
 ---
 
+## Web Terminal (browser entry)
+
+A small Go service runs inside the `mcp-claude` container and serves a single-password login page on port `8080`. After login, your browser gets a WebSocket to a PTY that runs `claude` — full xterm.js terminal, resize-aware, 30-day cookie.
+
+```
+Browser ──► [http://localhost:8080] ──► login page
+        ──► password ──► HMAC-signed cookie (30d, HttpOnly, SameSite=Strict)
+        ──► WebSocket /ws ──► PTY ──► claude
+```
+
+- Top-right **logout** button clears the cookie.
+- Rate limit: **5 failed attempts → 5 min IP lock**.
+- `scripts/setup.sh` auto-generates a strong password and a 256-bit cookie secret on first run.
+
+For production (TLS + public hostname) see [Deploy to a server](#deploy-to-a-server) — Caddy handles Let's Encrypt automatically.
+
+---
+
 ## Configuration
 
 All runtime settings live in `.env`:
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `VNC_PASSWORD` | `changeme` | VNC login password |
+| `VNC_PASSWORD` | _(generated)_ | VNC login password |
+| `WEB_PASSWORD` | _(generated)_ | Web Terminal login password |
+| `WEB_COOKIE_SECRET` | _(generated)_ | HMAC key for session cookie (≥32 chars) |
+| `DOMAIN` | `localhost` | Public hostname for Caddy TLS (prod only) |
 | `SCREEN_SIZE` | `1920x1080x24` | Xvfb virtual display size |
 | `WINDOW_SIZE` | `1920,1080` | Chromium window size |
 | `PLAYWRIGHT_MCP_VERSION` | `0.0.70` | Pinned @playwright/mcp version |
@@ -123,21 +143,25 @@ All runtime settings live in `.env`:
 # On your server (Ubuntu 22.04+, Docker installed)
 git clone https://github.com/<you>/HeadfullPlaywrite.git /opt/headfull-playwrite
 cd /opt/headfull-playwrite
-cp .env.example .env && nano .env     # set strong VNC_PASSWORD
 
-# Append public keys of your team members
+# Generate random passwords
+./scripts/setup.sh
+
+# Set your domain (Caddy uses it for Let's Encrypt)
+sed -i 's/^DOMAIN=.*/DOMAIN=claude.example.com/' .env
+
+# (Optional) Append SSH public keys for team members who want SSH access
 cat teammate1.pub teammate2.pub >> keys/authorized_keys
 
-# Use the prod compose overlay (no VNC port exposed, resource limits on)
+# Boot with prod overlay (Caddy + TLS + resource limits)
 docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
 ```
 
-Open only **port 2222** in your firewall / security group. Team members SSH in:
+Point your domain's A record at the server, open **80** and **443** in the firewall. Caddy will fetch a Let's Encrypt cert on first request.
 
-```bash
-ssh -p 2222 dev@your-server
-claude
-```
+Team members just open `https://claude.example.com` and enter the password — that's it.
+
+If you also want SSH access, open port 2222 (already bound to 127.0.0.1; un-bind in `docker-compose.prod.yml` if you want it public, or use SSH tunnel).
 
 ### Watching the browser remotely
 
@@ -186,19 +210,26 @@ HeadfullPlaywrite/
 │   ├── Dockerfile
 │   ├── start.sh
 │   └── nginx.conf          # rewrites Host + body to bypass Chrome 111+ DNS rebinding check
-├── mcp-claude/             # Claude Code + Playwright MCP + sshd
-│   ├── Dockerfile
+├── mcp-claude/             # Claude Code + Playwright MCP + sshd + web-terminal
+│   ├── Dockerfile          # multi-stage: builds web-terminal Go binary too
 │   ├── sshd_config
-│   ├── start.sh
+│   ├── start.sh            # boots web-terminal (bg) + sshd (fg)
 │   └── write-claude-mcp-config.sh
+├── web-terminal/           # Go service: password login → PTY → claude over WS
+│   ├── main.go
+│   ├── go.mod
+│   └── templates/          # login.html + terminal.html (xterm.js)
+├── caddy/
+│   └── Caddyfile           # TLS reverse proxy (prod only)
 ├── scripts/
+│   ├── setup.sh            # auto-generate .env passwords on first run
 │   ├── init-stealth.js     # Injected into every page
 │   └── vnc-tunnel.sh       # Convenience SSH tunnel for VNC
 ├── keys/
 │   └── authorized_keys     # Your SSH public keys (git-ignored contents)
 ├── docker-compose.yml
-├── docker-compose.override.yml   # Mac dev: exposes VNC + SSH on localhost
-├── docker-compose.prod.yml       # Server: hardened, resource limits
+├── docker-compose.override.yml   # Mac dev: exposes VNC + SSH + Web Terminal on localhost
+├── docker-compose.prod.yml       # Server: hardened, resource limits, Caddy TLS
 └── .env.example
 ```
 

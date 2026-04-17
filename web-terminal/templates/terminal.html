@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Claude Code — Terminal</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/xterm@5.3.0/css/xterm.min.css">
+<style>
+  html, body { margin: 0; height: 100%; background: #0d1117; color: #e6edf3;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+  #bar {
+    position: fixed; top: 0; left: 0; right: 0; height: 32px;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 12px; background: #161b22; border-bottom: 1px solid #30363d;
+    z-index: 10; font-size: 13px;
+  }
+  #bar .title { color: #7d8590; }
+  #bar .title b { color: #e6edf3; font-weight: 600; }
+  #bar #status { color: #7d8590; margin-right: 12px; font-size: 12px; }
+  #bar #status.ok { color: #3fb950; }
+  #bar #status.bad { color: #f85149; }
+  #bar a {
+    color: #c9d1d9; text-decoration: none; padding: 4px 10px;
+    border: 1px solid #30363d; border-radius: 5px; font-size: 12px;
+  }
+  #bar a:hover { background: #30363d; }
+  #term { position: fixed; top: 32px; left: 0; right: 0; bottom: 0; padding: 4px; }
+</style>
+</head>
+<body>
+  <div id="bar">
+    <div class="title"><b>HeadfullPlaywrite</b> · Claude Code</div>
+    <div>
+      <span id="status">連線中…</span>
+      <a href="/logout">登出</a>
+    </div>
+  </div>
+  <div id="term"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/xterm@5.3.0/lib/xterm.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xterm-addon-fit@0.8.0/lib/xterm-addon-fit.min.js"></script>
+  <script>
+    const term = new Terminal({
+      fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
+      fontSize: 14,
+      cursorBlink: true,
+      theme: { background: '#0d1117', foreground: '#e6edf3' },
+    });
+    const fit = new FitAddon.FitAddon();
+    term.loadAddon(fit);
+    term.open(document.getElementById('term'));
+    fit.fit();
+
+    const status = document.getElementById('status');
+    const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+    const ws = new WebSocket(proto + '://' + location.host + '/ws');
+    ws.binaryType = 'arraybuffer';
+
+    function sendResize() {
+      if (ws.readyState !== 1) return;
+      ws.send('r' + term.cols + ',' + term.rows);
+    }
+
+    ws.onopen = () => {
+      status.textContent = '已連線';
+      status.className = 'ok';
+      sendResize();
+    };
+    ws.onclose = () => {
+      status.textContent = '已斷線';
+      status.className = 'bad';
+      term.write('\r\n\x1b[31m[連線已關閉，重整頁面以重新連線]\x1b[0m\r\n');
+    };
+    ws.onerror = () => {
+      status.textContent = '錯誤';
+      status.className = 'bad';
+    };
+    ws.onmessage = (ev) => {
+      if (typeof ev.data === 'string') {
+        term.write(ev.data);
+      } else {
+        term.write(new Uint8Array(ev.data));
+      }
+    };
+
+    term.onData((d) => {
+      if (ws.readyState === 1) ws.send('i' + d);
+    });
+
+    let resizeTimer = null;
+    window.addEventListener('resize', () => {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => { fit.fit(); sendResize(); }, 100);
+    });
+  </script>
+</body>
+</html>

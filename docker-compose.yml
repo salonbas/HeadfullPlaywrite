@@ -13,6 +13,8 @@ services:
       VNC_PASSWORD: ${VNC_PASSWORD:-changeme}
       SCREEN_SIZE: ${SCREEN_SIZE:-1920x1080x24}
       WINDOW_SIZE: ${WINDOW_SIZE:-1920,1080}
+      # 時區對齊使用者本機，避免 TZ 與 IP/語言交叉驗證露餡
+      TZ: ${TZ:-Asia/Taipei}
     volumes:
       - chrome-profile:/profile
     networks:
@@ -21,7 +23,7 @@ services:
 
   mcp-claude:
     build:
-      # context 設為 repo root 以便 COPY keys/ scripts/ 進 image
+      # context 設為 repo root 以便 COPY keys/ scripts/ web-terminal/ 進 image
       context: .
       dockerfile: mcp-claude/Dockerfile
       args:
@@ -32,9 +34,16 @@ services:
         condition: service_healthy
     environment:
       CDP_ENDPOINT: http://chrome:9222
+      # Web Terminal
+      WEB_PASSWORD: ${WEB_PASSWORD:-}
+      WEB_COOKIE_SECRET: ${WEB_COOKIE_SECRET:-}
+      # 預設安全 cookie；override 在 dev 模式關掉
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
     volumes:
       # workspace 用 named volume (OrbStack 環境下無法對 container 路徑 bind mount)
       - workspace:/home/dev/workspace
+      # 持久化 Claude Code 登入狀態與 MCP 設定
+      # 由 start.sh 把 ~/.claude 與 ~/.claude.json symlink 進此 volume
       - claude-home:/home/dev/.claude-data
     networks:
       - backend

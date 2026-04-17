@@ -12,3 +12,8 @@ workspace/
 # 保留目錄結構
 !keys/.gitkeep
 !workspace/.gitkeep
+
+# Custom fonts (不要把字型檔入版控，授權原因)
+chrome/fonts/*
+!chrome/fonts/README.md
+!chrome/fonts/.gitkeep

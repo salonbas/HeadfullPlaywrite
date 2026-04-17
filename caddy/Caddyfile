@@ -1,0 +1,23 @@
+# Caddy 反向代理：TLS 終結 + 轉發到 mcp-claude:8080
+# DOMAIN 由 docker-compose 注入；若為 localhost 則只走 HTTP
+
+{$DOMAIN} {
+    # WebSocket 與 HTTP 都走同一個反向代理
+    reverse_proxy mcp-claude:8080 {
+        # 把真實 client IP 帶過去（讓 web-terminal rate limit 用得到）
+        header_up X-Real-IP {remote_host}
+        header_up X-Forwarded-For {remote_host}
+        # WebSocket 長連線
+        flush_interval -1
+    }
+
+    # 安全標頭
+    header {
+        Strict-Transport-Security "max-age=31536000; includeSubDomains"
+        X-Content-Type-Options    "nosniff"
+        X-Frame-Options           "DENY"
+        Referrer-Policy           "no-referrer"
+    }
+
+    encode gzip
+}
