@@ -1,0 +1,20 @@
+# sshd 設定：只允許 key authentication，禁止 root login
+Port 22
+AddressFamily any
+ListenAddress 0.0.0.0
+
+# 認證設定
+PermitRootLogin no
+PubkeyAuthentication yes
+PasswordAuthentication no
+ChallengeResponseAuthentication no
+UsePAM yes
+
+# 允許的使用者
+AllowUsers dev
+
+# 其他
+X11Forwarding no
+PrintMotd no
+AcceptEnv LANG LC_*
+Subsystem sftp /usr/lib/openssh/sftp-server

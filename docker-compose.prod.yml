@@ -1,0 +1,25 @@
+# Server 部署用 (手動 include)
+# 用法：docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+
+services:
+  chrome:
+    # Chrome 不對外開 port，只在 docker network 內被 mcp-claude 存取
+    # VNC 看畫面時透過 mcp-claude 的 SSH tunnel
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 4G
+          cpus: "2.0"
+
+  mcp-claude:
+    ports:
+      # 只綁 127.0.0.1，實際對外由 reverse proxy / security group 控制
+      # 若直接暴露，改為 "2222:22"
+      - "2222:22"
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 2G
+          cpus: "1.0"

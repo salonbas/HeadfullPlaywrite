@@ -1,0 +1,14 @@
+# 秘密與本機狀態
+.env
+keys/authorized_keys
+workspace/
+
+# OS / editor
+.DS_Store
+*.swp
+.vscode/
+.idea/
+
+# 保留目錄結構
+!keys/.gitkeep
+!workspace/.gitkeep

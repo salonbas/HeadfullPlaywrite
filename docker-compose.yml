@@ -1,0 +1,50 @@
+# 共用主體：Mac dev 與 Server prod 都會 include 這個檔案
+# Mac 開發自動疊 docker-compose.override.yml
+# Server 部署手動疊：docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+
+services:
+  chrome:
+    build:
+      context: ./chrome
+    container_name: hfpw-chrome
+    # Chrome 需要較大 /dev/shm，否則會 crash
+    shm_size: "2gb"
+    environment:
+      VNC_PASSWORD: ${VNC_PASSWORD:-changeme}
+      SCREEN_SIZE: ${SCREEN_SIZE:-1920x1080x24}
+      WINDOW_SIZE: ${WINDOW_SIZE:-1920,1080}
+    volumes:
+      - chrome-profile:/profile
+    networks:
+      - backend
+    restart: unless-stopped
+
+  mcp-claude:
+    build:
+      # context 設為 repo root 以便 COPY keys/ scripts/ 進 image
+      context: .
+      dockerfile: mcp-claude/Dockerfile
+      args:
+        PLAYWRIGHT_MCP_VERSION: ${PLAYWRIGHT_MCP_VERSION:-0.0.70}
+    container_name: hfpw-mcp-claude
+    depends_on:
+      chrome:
+        condition: service_healthy
+    environment:
+      CDP_ENDPOINT: http://chrome:9222
+    volumes:
+      # workspace 用 named volume (OrbStack 環境下無法對 container 路徑 bind mount)
+      - workspace:/home/dev/workspace
+      - claude-home:/home/dev/.claude-data
+    networks:
+      - backend
+    restart: unless-stopped
+
+networks:
+  backend:
+    driver: bridge
+
+volumes:
+  chrome-profile:
+  claude-home:
+  workspace:

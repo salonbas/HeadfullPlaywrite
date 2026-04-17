@@ -1,0 +1,18 @@
+# Mac 本機開發用 (docker compose 會自動載入)
+# 對外開 VNC 與 SSH port 方便本機直連
+
+services:
+  chrome:
+    ports:
+      # 開發時讓 Mac 的 VNC client 直連 localhost:5900
+      - "127.0.0.1:5900:5900"
+      # CDP 也開出來方便 debug (prod 不開)
+      - "127.0.0.1:9222:9222"
+    # Mac 開發時 Ctrl+C 就停，不自動重啟
+    restart: "no"
+
+  mcp-claude:
+    ports:
+      # SSH 端口：Mac 連 localhost:2222
+      - "127.0.0.1:2222:22"
+    restart: "no"
