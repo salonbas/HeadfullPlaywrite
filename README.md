@@ -86,8 +86,14 @@ claude
 Open a second terminal on the Mac to watch the browser:
 
 ```bash
-open vnc://localhost:5900       # macOS Screen Sharing
+open vnc://localhost:5900       # macOS Screen Sharing (native VNC client)
 # password = VNC_PASSWORD from your .env
+```
+
+Or open in any browser (no VNC client needed):
+
+```
+http://localhost:6080/vnc.html?resize=scale&autoconnect=1
 ```
 
 You should see Chromium navigating to the page in real time.

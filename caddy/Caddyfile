@@ -2,6 +2,15 @@
 # DOMAIN 由 docker-compose 注入；若為 localhost 則只走 HTTP
 
 {$DOMAIN} {
+    # noVNC 瀏覽器 VNC：/vnc* → chrome:6080
+    # 需要 WebSocket upgrade（noVNC 用 wss 連 websockify）
+    handle /vnc* {
+        reverse_proxy chrome:6080 {
+            header_up Host {host}
+            flush_interval -1
+        }
+    }
+
     # WebSocket 與 HTTP 都走同一個反向代理
     reverse_proxy mcp-claude:8080 {
         # 把真實 client IP 帶過去（讓 web-terminal rate limit 用得到）

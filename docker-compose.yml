@@ -4,8 +4,11 @@
 
 services:
   chrome:
+    # 使用真正 Google Chrome（chrome-real/）。
+    # 原 Chromium 版本保留在 ./chrome 不動；若要切回改這裡 context 即可。
+    platform: linux/amd64
     build:
-      context: ./chrome
+      context: ./chrome-real
     container_name: hfpw-chrome
     # Chrome 需要較大 /dev/shm，否則會 crash
     shm_size: "2gb"

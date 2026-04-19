@@ -6,6 +6,8 @@ services:
     ports:
       # 開發時讓 Mac 的 VNC client 直連 localhost:5900
       - "127.0.0.1:5900:5900"
+      # noVNC 瀏覽器存取
+      - "127.0.0.1:6080:6080"
       # CDP 也開出來方便 debug (prod 不開)
       - "127.0.0.1:9222:9222"
     # Mac 開發時 Ctrl+C 就停，不自動重啟
